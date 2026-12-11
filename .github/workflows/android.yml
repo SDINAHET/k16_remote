@@ -28,8 +28,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk K16-Remote-v0.5.0.apk
-          if ! gh release view v0.5.0 >/dev/null 2>&1; then
-            gh release create v0.5.0 --title "K16 Remote v0.5.0" --notes "Experimental infrared NEC scanner. K16 codes require physical verification."
+          cp app/build/outputs/apk/debug/app-debug.apk K16-Remote-v0.6.0.apk
+          if ! gh release view v0.6.0 >/dev/null 2>&1; then
+            gh release create v0.6.0 --title "K16 Remote v0.6.0" --notes "Experimental BLE diagnostics and IR scanner. Commands not yet verified."
           fi
-          gh release upload v0.5.0 K16-Remote-v0.5.0.apk --clobber
+          gh release upload v0.6.0 K16-Remote-v0.6.0.apk --clobber
