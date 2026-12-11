@@ -14,7 +14,7 @@ class MainActivity : Activity() {
  private val handler = android.os.Handler(android.os.Looper.getMainLooper())
  private var scanning = false
  private var powerActive = false
- override fun onPause() { powerActive=false; scanning=false; handler.removeCallbacksAndMessages(null); super.onPause() }
+ override fun onPause() { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); powerActive=false; scanning=false; handler.removeCallbacksAndMessages(null); super.onPause() }
  private val keys = listOf("Power","Muet","BT","USB","TF","LINE IN","VOL+","Répétition 1","Retour","Lecture/Pause","Avance","Répétition 2","VOL-","30 min","60 min","1","2","3","4","5","6","7","8","9","0","Précédent","Suivant")
  private fun send(hz:Int, address:Int, command:Int, extended:Boolean): Boolean {
   try {
@@ -77,7 +77,7 @@ class MainActivity : Activity() {
   val ext=CheckBox(this).apply { text="NEC étendu (adresse 16 bits)"; root.addView(this) }
   val target=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,keys); root.addView(this) }
   fun values():Triple<Int,Int,Int> {
-   val h=hz.text.toString().toInt(); val a=addr.text.toString().toInt(16); val c=cmd.text.toString().toInt(16)
+   val h=hz.text.toString().trim().toInt(); val a=addr.text.toString().trim().removePrefix("0x").removePrefix("0X").toInt(16); val c=cmd.text.toString().trim().removePrefix("0x").removePrefix("0X").toInt(16)
    require(h in 20000..60000 && a in 0..(if(ext.isChecked) 65535 else 255) && c in 0..255) { "Valeurs hors limites" }
    return Triple(h,a,c)
   }
@@ -85,9 +85,13 @@ class MainActivity : Activity() {
   val multi=CheckBox(this).apply { text="Explorer toutes les adresses NEC standard"; root.addView(this) }
   val longScan=CheckBox(this).apply { text="Recherche Power : maintenir chaque code 3 secondes"; root.addView(this) }
   val history=mutableListOf<String>()
+  val scanStatus=label("Scanner prêt")
+  scanStatus.textSize=20f
+  val progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { root.addView(this,ViewGroup.LayoutParams(-1,-2)) }
+  fun report(s:String) { scanStatus.text=s; status.text=s }
   label("Recherche expérimentale. Débrancher les autres appareils IR et baisser le volume.")
-  fun stop() { scanning=false; powerActive=false; handler.removeCallbacksAndMessages(null) }
-  button("Arrêter la recherche") { stop(); status.text="Recherche arrêtée. Choisir un code récent ou associer le dernier." }
+  fun stop() { scanning=false; powerActive=false; handler.removeCallbacksAndMessages(null); window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+  button("Arrêter la recherche") { stop(); report("Recherche arrêtée. Choisir un code récent ou associer le dernier.") }
   button("Historique des 30 derniers codes") {
    stop()
    val recent=history.asReversed().toTypedArray()
@@ -101,9 +105,10 @@ class MainActivity : Activity() {
    if(p!=null && p.size==4) { hz.setText(p[0]); addr.setText(p[1]); cmd.setText(p[2]); ext.isChecked=p[3].toBoolean() }
   }
   button("Démarrer la recherche") {
-   if(!scanning && !powerActive) try {
+   if(scanning || powerActive) { report("Une émission est déjà en cours. Appuyer sur Arrêter."); return@button }
+   try {
     val(h,a,start)=values()
-    val interval=delay.text.toString().toLong().coerceIn(800L,10000L)
+    val interval=delay.text.toString().trim().toLong().coerceIn(800L,10000L)
     val extended=ext.isChecked
     val all=multi.isChecked
     val hold=longScan.isChecked
@@ -112,6 +117,10 @@ class MainActivity : Activity() {
     require(device.hasIrEmitter()) { "Aucun émetteur IR" }
     require(device.carrierFrequencies?.any { h in it.minFrequency..it.maxFrequency } != false) { "Fréquence non supportée" }
     scanning=true
+    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    progress.max=(if(all) 256-a else 1)*256-start
+    progress.progress=0
+    report("Recherche démarrée…")
     var address=a
     var next=start
     val last=if(all) 255 else a
@@ -119,11 +128,13 @@ class MainActivity : Activity() {
      override fun run() {
       if(!scanning) return
       if(next>255) { next=0; address++ }
-      if(address>last) { scanning=false; status.text="Recherche terminée"; return }
+      if(address>last) { stop(); report("Recherche terminée : "+progress.progress+" codes testés"); return }
       hz.setText(h.toString()); addr.setText("%04X".format(address)); ext.isChecked=extended
       cmd.setText("%02X".format(next))
       val record="%d,%04X,%02X,%b".format(h,address,next,extended)
-      if(!send(h,address,next,extended)) { stop(); return }
+      if(!send(h,address,next,extended)) { stop(); report(status.text.toString()); return }
+      progress.progress=progress.progress+1
+      report("Code %d / %d — adresse %04X, commande %02X".format(progress.progress,progress.max,address,next))
       history.add(record); if(history.size>30) history.removeAt(0)
       prefs.edit().putString("_scan",record).apply()
       next++
@@ -143,7 +154,7 @@ class MainActivity : Activity() {
      }
     }
     handler.post(runner)
-   } catch(e:Exception) { stop(); status.text="Erreur : "+e.message }
+   } catch(e:Exception) { stop(); report("Erreur : "+e.message) }
   }
   button("Tester le code") { try { val (h,a,c)=values(); if(!powerActive) send(h,a,c,ext.isChecked) } catch(e:Exception){status.text="Valeurs invalides"} }
   button("Tester Power (3 s)") { try { val(h,a,c)=values(); power(h,a,c,ext.isChecked) } catch(e:Exception){status.text="Valeurs invalides"} }
