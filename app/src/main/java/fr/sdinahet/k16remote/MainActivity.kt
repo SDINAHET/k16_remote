@@ -1,0 +1,63 @@
+package fr.sdinahet.k16remote
+
+import android.app.Activity
+import android.os.Bundle
+import android.hardware.ConsumerIrManager
+import android.widget.*
+import android.view.ViewGroup
+import android.graphics.Color
+
+class MainActivity : Activity() {
+ private val prefs by lazy { getSharedPreferences("codes", MODE_PRIVATE) }
+ private val ir by lazy { getSystemService(CONSUMER_IR_SERVICE) as? ConsumerIrManager }
+ private lateinit var status: TextView
+ private val keys = listOf("Power","Muet","BT","USB","TF","LINE IN","VOL+","Répétition 1","Retour","Lecture/Pause","Avance","Répétition 2","VOL-","30 min","60 min","1","2","3","4","5","6","7","8","9","0","Précédent","Suivant")
+ private fun send(hz:Int, address:Int, command:Int, extended:Boolean) {
+  try {
+   val device = ir ?: error("Pas d'émetteur IR")
+   require(device.hasIrEmitter()) { "Pas d'émetteur IR" }
+   require(hz in 20000..60000 && address in 0..(if(extended) 65535 else 255) && command in 0..255)
+   require(device.carrierFrequencies?.any { hz in it.minFrequency..it.maxFrequency } != false) { "Fréquence non supportée" }
+   val bytes = intArrayOf(address and 255, if(extended) address shr 8 else address xor 255, command, command xor 255)
+   val pattern = mutableListOf(9000,4500)
+   for(b in bytes) for(i in 0..7) { pattern.add(560); pattern.add(if((b shr i and 1)==1) 1690 else 560) }
+   pattern.add(560)
+   device.transmit(hz,pattern.toIntArray())
+   status.text = "Signal émis : %d Hz / %04X / %02X".format(hz,address,command)
+  } catch(e:Exception) { status.text = "Erreur : "+e.message }
+ }
+ override fun onCreate(savedInstanceState:Bundle?) {
+  super.onCreate(savedInstanceState)
+  val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(20,20,20,20) }
+  val scroll=ScrollView(this).apply { addView(root) }; setContentView(scroll)
+  fun label(s:String)=TextView(this).apply { text=s; textSize=16f; root.addView(this) }
+  fun button(s:String, action:()->Unit)=Button(this).apply { text=s; setOnClickListener { action() }; root.addView(this) }
+  fun field(s:String,v:String):EditText { label(s); return EditText(this).apply { setSingleLine(true); setText(v); root.addView(this) } }
+  label("K16 Remote • IR expérimental")
+  status=label(if(ir?.hasIrEmitter()==true) "Émetteur IR détecté" else "Aucun émetteur IR détecté")
+  label("Télécommande — seuls les codes enregistrés sont émis")
+  for(group in keys.chunked(3)) {
+   val row=LinearLayout(this); root.addView(row)
+   for(key in group) row.addView(Button(this).apply { text=key; setOnClickListener {
+    val code=prefs.getString(key,null)
+    if(code==null) status.text="Code non identifié : "+key
+    else { val p=code.split(","); send(p[0].toInt(),p[1].toInt(),p[2].toInt(),p[3].toBoolean()) }
+   } },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+  }
+  label("Identification manuelle NEC — hypothèse non confirmée")
+  val hz=field("Fréquence (Hz)","38000")
+  val addr=field("Adresse hexadécimale","00")
+  val cmd=field("Commande hexadécimale","00")
+  val ext=CheckBox(this).apply { text="NEC étendu (adresse 16 bits)"; root.addView(this) }
+  val target=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,keys); root.addView(this) }
+  fun values():Triple<Int,Int,Int> {
+   val h=hz.text.toString().toInt(); val a=addr.text.toString().toInt(16); val c=cmd.text.toString().toInt(16)
+   require(h in 20000..60000 && a in 0..(if(ext.isChecked) 65535 else 255) && c in 0..255) { "Valeurs hors limites" }
+   return Triple(h,a,c)
+  }
+  button("Tester le code") { try { val (h,a,c)=values(); send(h,a,c,ext.isChecked) } catch(e:Exception){status.text="Valeurs invalides"} }
+  button("Commande suivante (+1)") { try { cmd.setText("%02X".format((cmd.text.toString().toInt(16)+1) and 255)) } catch(e:Exception){status.text="Commande invalide"} }
+  button("Associer au bouton sélectionné") { try { val(h,a,c)=values(); val key=target.selectedItem.toString(); prefs.edit().putString(key,"$h,$a,$c,${ext.isChecked}").apply(); status.text="Code enregistré : $key (à vérifier)" } catch(e:Exception){status.text="Valeurs invalides"} }
+  button("Effacer le code sélectionné") { prefs.edit().remove(target.selectedItem.toString()).apply(); status.text="Code effacé" }
+ }
+}
