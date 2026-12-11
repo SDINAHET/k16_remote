@@ -10,3 +10,6 @@ Prototype non testé sur matériel réel. Les deux modes de répétition et les 
 
 ## V0.3
 Android 10 minimum (API 29). Power envoie une trame NEC suivie de répétitions pendant environ 3 secondes. Test Power dédié. Le comportement réel reste à vérifier. iOS ne dispose pas d'émetteur IR natif utilisable.
+
+## V0.4
+Balayage NEC standard multi-adresses à partir de l'adresse saisie, historique des 30 derniers codes, reprise du dernier code après fermeture et recherche Power prolongée. Les réactions doivent être confirmées par l'utilisateur. Aucun profil K16 vérifié.
