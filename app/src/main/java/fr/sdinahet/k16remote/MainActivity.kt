@@ -60,6 +60,7 @@ class MainActivity : Activity() {
   fun button(s:String, action:()->Unit)=Button(this).apply { text=s; setOnClickListener { action() }; root.addView(this) }
   fun field(s:String,v:String):EditText { label(s); return EditText(this).apply { setSingleLine(true); setText(v); root.addView(this) } }
   label("K16 Remote • IR expérimental")
+  button("Bluetooth K16 — diagnostic") { startActivity(android.content.Intent(this,BleActivity::class.java)) }
   status=label(if(ir?.hasIrEmitter()==true) "Émetteur IR détecté" else "Aucun émetteur IR détecté")
   label("Télécommande — seuls les codes enregistrés sont émis")
   for(group in keys.chunked(3)) {
