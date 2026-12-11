@@ -2,7 +2,7 @@ plugins { id("com.android.application") version "8.7.3"; id("org.jetbrains.kotli
 android {
  namespace = "fr.sdinahet.k16remote"
  compileSdk = 35
- defaultConfig { applicationId = "fr.sdinahet.k16remote"; minSdk = 29; targetSdk = 34; versionCode = 5; versionName = "0.5.0" }
+ defaultConfig { applicationId = "fr.sdinahet.k16remote"; minSdk = 29; targetSdk = 34; versionCode = 6; versionName = "0.6.0" }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
 }
