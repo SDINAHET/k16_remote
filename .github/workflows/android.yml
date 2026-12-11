@@ -1,5 +1,7 @@
 name: Android APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,3 +23,13 @@ jobs:
         with:
           name: k16-remote
           path: app/build/outputs/apk/debug/*.apk
+      - name: Publish APK release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk K16-Remote-v0.2.0.apk
+          if ! gh release view v0.2.0 >/dev/null 2>&1; then
+            gh release create v0.2.0 --title "K16 Remote v0.2.0" --notes "Experimental infrared NEC scanner. K16 codes require physical verification."
+          fi
+          gh release upload v0.2.0 K16-Remote-v0.2.0.apk --clobber
