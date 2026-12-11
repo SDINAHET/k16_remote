@@ -6,4 +6,4 @@ Baisser le volume de l'amplificateur avant les essais. Choisir la fréquence, l'
 ## Compilation
 JDK 17, Android SDK 35, Gradle 8.9 : gradle :app:assembleDebug.
 ## Limites
-Prototype non testé sur matériel réel. Les deux modes de répétition et les touches de navigation sont à identifier expérimentalement. Aucun balayage automatique : chaque émission est déclenchée par l'utilisateur.
+Prototype non testé sur matériel réel. Les deux modes de répétition et les touches de navigation sont à identifier expérimentalement. Recherche automatique des commandes 00 à FF pour une adresse choisie, avec intervalle réglable et arrêt manuel ou en quittant l'écran. Arrêter dès une réaction, puis associer le dernier code. Aucun profil K16 confirmé.
