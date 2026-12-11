@@ -11,6 +11,9 @@ class MainActivity : Activity() {
  private val prefs by lazy { getSharedPreferences("codes", MODE_PRIVATE) }
  private val ir by lazy { getSystemService(CONSUMER_IR_SERVICE) as? ConsumerIrManager }
  private lateinit var status: TextView
+ private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+ private var scanning = false
+ override fun onPause() { scanning=false; handler.removeCallbacksAndMessages(null); super.onPause() }
  private val keys = listOf("Power","Muet","BT","USB","TF","LINE IN","VOL+","Répétition 1","Retour","Lecture/Pause","Avance","Répétition 2","VOL-","30 min","60 min","1","2","3","4","5","6","7","8","9","0","Précédent","Suivant")
  private fun send(hz:Int, address:Int, command:Int, extended:Boolean) {
   try {
@@ -55,9 +58,34 @@ class MainActivity : Activity() {
    require(h in 20000..60000 && a in 0..(if(ext.isChecked) 65535 else 255) && c in 0..255) { "Valeurs hors limites" }
    return Triple(h,a,c)
   }
+  val delay=field("Intervalle de recherche (ms)","1200")
+  label("Recherche automatique sur une adresse NEC. Baisser le volume avant de commencer.")
+  button("Arrêter la recherche") { scanning=false; handler.removeCallbacksAndMessages(null); status.text="Recherche arrêtée : associer le dernier code si le K16 a réagi." }
+  button("Démarrer la recherche") {
+   if(!scanning) try {
+    val(h,a,start)=values()
+    val interval=delay.text.toString().toLong().coerceIn(800L,10000L)
+    val extended=ext.isChecked
+    require(ir?.hasIrEmitter()==true) { "Aucun émetteur IR" }
+    require(ir?.carrierFrequencies?.any { h in it.minFrequency..it.maxFrequency } != false) { "Fréquence non supportée" }
+    scanning=true
+    var next=start
+    handler.post(object:Runnable {
+     override fun run() {
+      if(!scanning) return
+      if(next>255) { scanning=false; status.text="Recherche terminée"; return }
+      hz.setText(h.toString()); addr.setText("%04X".format(a)); ext.isChecked=extended
+      cmd.setText("%02X".format(next))
+      send(h,a,next,extended)
+      next++
+      handler.postDelayed(this,interval)
+     }
+    })
+   } catch(e:Exception) { scanning=false; status.text="Erreur : "+e.message }
+  }
   button("Tester le code") { try { val (h,a,c)=values(); send(h,a,c,ext.isChecked) } catch(e:Exception){status.text="Valeurs invalides"} }
   button("Commande suivante (+1)") { try { cmd.setText("%02X".format((cmd.text.toString().toInt(16)+1) and 255)) } catch(e:Exception){status.text="Commande invalide"} }
-  button("Associer au bouton sélectionné") { try { val(h,a,c)=values(); val key=target.selectedItem.toString(); prefs.edit().putString(key,"$h,$a,$c,${ext.isChecked}").apply(); status.text="Code enregistré : $key (à vérifier)" } catch(e:Exception){status.text="Valeurs invalides"} }
+  button("Associer au bouton sélectionné") { try { scanning=false; handler.removeCallbacksAndMessages(null); val(h,a,c)=values(); val key=target.selectedItem.toString(); prefs.edit().putString(key,"$h,$a,$c,${ext.isChecked}").apply(); status.text="Code enregistré : $key (à vérifier)" } catch(e:Exception){status.text="Valeurs invalides"} }
   button("Effacer le code sélectionné") { prefs.edit().remove(target.selectedItem.toString()).apply(); status.text="Code effacé" }
  }
 }
