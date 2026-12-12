@@ -1,0 +1,29 @@
+name: Huawei IR Learner
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle :learner:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: k16-learner
+          path: learner/build/outputs/apk/debug/*.apk
+      - if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp learner/build/outputs/apk/debug/learner-debug.apk K16-IR-Learner-v0.1.0.apk
+          gh release view learner-v0.1.0 || gh release create learner-v0.1.0 --title "Huawei IR Learner v0.1.0" --notes "Experimental Huawei API access; hardware and raw signal units unverified."
+          gh release upload learner-v0.1.0 K16-IR-Learner-v0.1.0.apk --clobber
